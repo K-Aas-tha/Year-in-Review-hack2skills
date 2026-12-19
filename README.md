@@ -28,7 +28,7 @@ streamlit run app.py
 
 Get a free Gemini API key at https://aistudio.google.com/apikey. On Streamlit Community Cloud, put
 `GEMINI_API_KEY = "..."` in **App settings > Secrets**. The key is never stored in the code.
-Optional: `GEMINI_MODEL`. By default the app tries current Gemini Flash models and, if one is busy or retired, falls back to the next one, then asks the API which models exist.
+Or use any OpenAI-compatible provider with `OPENAI_API_KEY`, `OPENAI_BASE_URL` and `OPENAI_MODEL`. With both configured, the app falls back from one to the other automatically. Optional: `GEMINI_MODEL`. By default the app tries current Gemini Flash models and, if one is busy or retired, falls back to the next one, then asks the API which models exist.
 
 No login is needed. To test quickly, press **Use the sample year** (files in `sample_data/`). The app walks you through five steps: Data, Insights, Ask, Plan, Story.
 

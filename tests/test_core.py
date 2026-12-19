@@ -154,3 +154,32 @@ def test_csv_rows_sent_compactly_with_one_header():
     text, n = analysis.format_records(parse_files([("tasks.csv", TASKS)]))
     assert n == 3 and text.count("# table tasks.csv") == 1
     assert "[C2] T2 | Fix bug | Delayed" in text
+
+
+def test_openai_compatible_backup_and_fallback():
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from yearreview.llm import FallbackLLM, openai_compatible_generate
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            assert body["model"] == "m1" and self.headers["Authorization"] == "Bearer k"
+            out = json.dumps({"choices": [{"message": {"content": '{"ok": 1}'}}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    backup = LLM(generate=openai_compatible_generate("k", f"http://127.0.0.1:{server.server_port}/v1", "m1"))
+
+    def broken(system, prompt, temperature):
+        raise RuntimeError("504 DEADLINE_EXCEEDED")
+    chain = FallbackLLM([LLM(generate=broken), backup])
+    assert chain.json("s", "p") == {"ok": 1}
+    server.shutdown()

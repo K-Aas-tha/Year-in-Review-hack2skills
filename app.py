@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from yearreview import analysis
-from yearreview.llm import LLM, LLMError
+from yearreview.llm import LLM, FallbackLLM, LLMError, openai_compatible_generate
 from yearreview.models import Evidence
 from yearreview.parsing import parse_files
 from yearreview.privacy import find_leaks, private_evidence_ids, redact, shareable_insights
@@ -32,30 +32,56 @@ st.markdown(ui.CSS, unsafe_allow_html=True)  # static CSS only, no user data
 
 
 # ---------- setup ----------
-def get_api_key() -> str:
+def get_gemini_key() -> str:
     try:
         key = st.secrets.get("GEMINI_API_KEY", "")
-    except Exception:  # no secrets file locally
+    except Exception:
         key = ""
     return key or os.environ.get("GEMINI_API_KEY", "") or st.session_state.get("user_key", "")
 
 
-@st.cache_resource(show_spinner=False)
-def _cached_llm(key: str, model: str | None) -> LLM:
-    """One client per key/model, so the working model found on the first call is reused."""
-    return LLM(api_key=key, model=model)
-
-
-def get_llm() -> LLM | None:
-    key = get_api_key()
-    if not key:
-        return None
-    model = os.environ.get("GEMINI_MODEL") or None
+def get_api_key() -> str:
+    """Any configured AI key (Gemini or OpenAI-compatible)."""
     try:
-        model = model or st.secrets.get("GEMINI_MODEL", None)
+        if st.secrets.get("OPENAI_API_KEY", ""):
+            return st.secrets["OPENAI_API_KEY"]
     except Exception:
         pass
-    return _cached_llm(key, model)
+    return os.environ.get("OPENAI_API_KEY", "") or get_gemini_key()
+
+
+def setting(name: str) -> str:
+    """Read a setting from Streamlit secrets or the environment."""
+    try:
+        value = st.secrets.get(name, "")
+    except Exception:  # no secrets file locally
+        value = ""
+    return str(value or os.environ.get(name, "")).strip()
+
+
+@st.cache_resource(show_spinner=False)
+def _cached_llm(gemini_key: str, gemini_model: str, oa_key: str, oa_url: str, oa_model: str) -> FallbackLLM:
+    """Build the provider chain once, so the working model found on the first call is reused.
+    If an OpenAI-compatible key is set it goes first (faster), Gemini is the backup, or the reverse
+    when AI_PROVIDER=gemini."""
+    providers = []
+    if gemini_key:
+        providers.append(LLM(api_key=gemini_key, model=gemini_model or None))
+    if oa_key and oa_url and oa_model:
+        backup = LLM(generate=openai_compatible_generate(oa_key, oa_url, oa_model))
+        backup.model = oa_model
+        if setting("AI_PROVIDER").lower() == "gemini":
+            providers.append(backup)
+        else:
+            providers.insert(0, backup)
+    return FallbackLLM(providers)
+
+
+def get_llm() -> FallbackLLM | None:
+    if not get_api_key():
+        return None
+    return _cached_llm(get_gemini_key(), setting("GEMINI_MODEL"), setting("OPENAI_API_KEY"),
+                       setting("OPENAI_BASE_URL"), setting("OPENAI_MODEL"))
 
 
 def init_state() -> None:
@@ -80,7 +106,13 @@ def run_ai(label: str, fn, *args, **kwargs):
         try:
             return fn(llm, *args, **kwargs)
         except LLMError as exc:
-            st.error(f"The AI step failed: {exc}")
+            msg = str(exc)
+            if any(c in msg for c in ("503", "504", "429", "DEADLINE", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "timed out")):
+                st.error("The AI service is very busy right now and didn't answer in time. Please press the button again.")
+                with st.expander("Technical details"):
+                    st.text(msg[:600])
+            else:
+                st.error(f"The AI step failed: {msg[:400]}")
         except Exception as exc:  # unexpected SDK/network error
             st.error(f"Something went wrong talking to the AI: {str(exc)[:300]}")
     return None

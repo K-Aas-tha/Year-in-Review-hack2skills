@@ -42,6 +42,63 @@ def parse_json(raw: str) -> dict:
     return data
 
 
+def openai_compatible_generate(api_key: str, base_url: str, model: str) -> GenerateFn:
+    """Generate function for any OpenAI-compatible /chat/completions endpoint (no extra dependency)."""
+    import urllib.error
+    import urllib.request
+
+    url = base_url.rstrip("/") + "/chat/completions"
+
+    def generate(system: str, prompt: str, temperature: float) -> str:
+        body = json.dumps({
+            "model": model, "temperature": temperature,
+            "messages": [{"role": "system", "content": system + " Reply with one JSON object only."},
+                         {"role": "user", "content": prompt}],
+            "response_format": {"type": "json_object"},
+        }).encode()
+        req = urllib.request.Request(url, data=body, method="POST", headers={
+            "Content-Type": "application/json", "Authorization": f"Bearer {api_key}"})
+        try:
+            with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_MS / 1000) as resp:
+                data = json.loads(resp.read().decode())
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode(errors="replace")[:200]
+            if exc.code == 400 and "response_format" in detail:  # provider without JSON mode: retry plain
+                body2 = json.loads(body)
+                body2.pop("response_format")
+                req2 = urllib.request.Request(url, data=json.dumps(body2).encode(), method="POST",
+                                              headers=dict(req.header_items()))
+                with urllib.request.urlopen(req2, timeout=REQUEST_TIMEOUT_MS / 1000) as resp:
+                    data = json.loads(resp.read().decode())
+            else:
+                raise LLMError(f"Backup AI call failed: HTTP {exc.code} {detail}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise LLMError(f"Backup AI call failed: {exc}") from exc
+        return data["choices"][0]["message"]["content"] or ""
+    return generate
+
+
+class FallbackLLM:
+    """Tries each provider in order (e.g. Gemini, then an OpenAI-compatible backup)."""
+
+    def __init__(self, providers: list) -> None:
+        if not providers:
+            raise LLMError("No AI provider configured.")
+        self.providers = providers
+        self.model = providers[0].model
+
+    def json(self, system: str, prompt: str, temperature: float = 0.3) -> dict:
+        errors = []
+        for p in self.providers:
+            try:
+                result = p.json(system, prompt, temperature)
+                self.model = p.model
+                return result
+            except Exception as exc:  # try the next provider
+                errors.append(str(exc)[:160])
+        raise LLMError(" | ".join(errors))
+
+
 class LLM:
     """Calls Gemini (or an injected generate function, used by the tests)."""
 
@@ -69,7 +126,7 @@ class LLM:
             for m in self._client.models.list():
                 name = (getattr(m, "name", "") or "").removeprefix("models/")
                 actions = getattr(m, "supported_actions", None) or []
-                if "flash" not in name or any(x in name for x in ("image", "tts", "audio", "live", "embed", "lite")):
+                if "flash" not in name or any(x in name for x in ("image", "tts", "audio", "live", "embed")):
                     continue
                 if actions and "generateContent" not in actions:
                     continue
@@ -78,7 +135,7 @@ class LLM:
             return []
         def version(n: str) -> tuple:
             nums = re.findall(r"\d+(?:\.\d+)?", n)
-            return (float(nums[0]) if nums else 0.0, "preview" not in n and "exp" not in n)
+            return ("lite" not in n, float(nums[0]) if nums else 0.0, "preview" not in n and "exp" not in n)
         return sorted(set(found) - set(self._models), key=version, reverse=True)
 
     def _gemini_generate(self, system: str, prompt: str, temperature: float) -> str:
@@ -109,6 +166,8 @@ class LLM:
                         break  # try the next model name
                     if "timed out" in msg.lower() or "timeout" in msg.lower():
                         break  # too slow: try the next model instead of waiting again
+                    if "504" in msg or "DEADLINE_EXCEEDED" in msg:
+                        break  # server too slow on this model: move on to the next one
                     if any(code in msg for code in ("429", "503", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
                         time.sleep(1.5 * (attempt + 1))
                         continue

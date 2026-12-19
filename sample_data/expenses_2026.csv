@@ -1,0 +1,153 @@
+date,description,category,amount_inr
+2026-01-01,Rent share,Housing,6000
+2026-01-03,Mobile + internet,Bills,499
+2026-01-04,Groceries,Groceries,594
+2026-01-04,Zomato,Food delivery,437
+2026-01-15,Swiggy,Food delivery,181
+2026-01-17,Swiggy,Food delivery,294
+2026-01-18,Zomato,Food delivery,480
+2026-01-20,Groceries,Groceries,382
+2026-01-20,Zomato,Food delivery,473
+2026-01-27,Groceries,Groceries,400
+2026-02-01,Rent share,Housing,6000
+2026-02-03,Mobile + internet,Bills,499
+2026-02-03,Zomato,Food delivery,327
+2026-02-12,Groceries,Groceries,772
+2026-02-12,Zomato,Food delivery,442
+2026-02-13,Zomato,Food delivery,358
+2026-02-14,Groceries,Groceries,392
+2026-02-15,Swiggy,Food delivery,431
+2026-02-15,Swiggy,Food delivery,510
+2026-02-21,Swiggy,Food delivery,354
+2026-02-22,Zomato,Food delivery,287
+2026-02-23,Zomato,Food delivery,192
+2026-02-28,Groceries,Groceries,677
+2026-03-01,Rent share,Housing,6000
+2026-03-03,Mobile + internet,Bills,499
+2026-03-08,Swiggy,Food delivery,205
+2026-03-13,Groceries,Groceries,615
+2026-03-13,Zomato,Food delivery,239
+2026-03-14,Zomato,Food delivery,252
+2026-03-14,Zomato,Food delivery,383
+2026-03-16,Swiggy,Food delivery,242
+2026-03-17,Swiggy,Food delivery,474
+2026-03-17,Zomato,Food delivery,395
+2026-03-18,Groceries,Groceries,813
+2026-03-19,Zomato,Food delivery,442
+2026-03-21,Zomato,Food delivery,420
+2026-03-23,Groceries,Groceries,790
+2026-03-23,Swiggy,Food delivery,498
+2026-03-23,Zomato,Food delivery,466
+2026-04-01,Groceries,Groceries,333
+2026-04-01,Rent share,Housing,6000
+2026-04-03,Mobile + internet,Bills,499
+2026-04-04,Train ticket home,Travel,850
+2026-04-05,Groceries,Groceries,769
+2026-04-07,Zomato,Food delivery,317
+2026-04-26,Groceries,Groceries,835
+2026-04-26,Zomato,Food delivery,401
+2026-05-01,Rent share,Housing,6000
+2026-05-03,Mobile + internet,Bills,499
+2026-05-06,Groceries,Groceries,735
+2026-05-09,Groceries,Groceries,763
+2026-05-09,Zomato,Food delivery,418
+2026-05-11,Zomato,Food delivery,230
+2026-05-15,Groceries,Groceries,827
+2026-05-16,Laptop stand + chair,Work setup,4200
+2026-05-16,Zomato,Food delivery,282
+2026-05-17,Zomato,Food delivery,402
+2026-05-18,Swiggy,Food delivery,328
+2026-06-01,Rent share,Housing,6000
+2026-06-03,Mobile + internet,Bills,499
+2026-06-05,Groceries,Groceries,760
+2026-06-07,Groceries,Groceries,721
+2026-06-08,Running shoes,Health,2400
+2026-06-12,Groceries,Groceries,398
+2026-06-21,Zomato,Food delivery,435
+2026-06-27,Zomato,Food delivery,212
+2026-07-01,Rent share,Housing,6000
+2026-07-01,Swiggy,Food delivery,180
+2026-07-03,Mobile + internet,Bills,499
+2026-07-08,Groceries,Groceries,423
+2026-07-08,Gym day pass,Health,300
+2026-07-15,Swiggy,Food delivery,492
+2026-07-20,Groceries,Groceries,345
+2026-07-22,FlixPlus subscription,Subscriptions,149
+2026-07-22,StreamMax subscription,Subscriptions,199
+2026-07-26,Groceries,Groceries,503
+2026-08-01,Rent share,Housing,6000
+2026-08-03,Mobile + internet,Bills,499
+2026-08-11,Zomato,Food delivery,249
+2026-08-12,Swiggy,Food delivery,182
+2026-08-14,Groceries,Groceries,699
+2026-08-14,Swiggy,Food delivery,249
+2026-08-17,Groceries,Groceries,501
+2026-08-18,Swiggy,Food delivery,422
+2026-08-19,Swiggy,Food delivery,486
+2026-08-22,FlixPlus subscription,Subscriptions,149
+2026-08-22,StreamMax subscription,Subscriptions,199
+2026-08-23,Zomato,Food delivery,223
+2026-08-25,Zomato,Food delivery,505
+2026-08-26,Groceries,Groceries,452
+2026-08-26,Zomato,Food delivery,439
+2026-09-01,Rent share,Housing,6000
+2026-09-02,Groceries,Groceries,500
+2026-09-03,Mobile + internet,Bills,499
+2026-09-11,Swiggy,Food delivery,434
+2026-09-12,Swiggy,Food delivery,193
+2026-09-13,Swiggy,Food delivery,206
+2026-09-13,Swiggy,Food delivery,234
+2026-09-15,Swiggy,Food delivery,258
+2026-09-17,Zomato,Food delivery,347
+2026-09-18,Groceries,Groceries,708
+2026-09-19,Swiggy,Food delivery,402
+2026-09-20,Swiggy,Food delivery,215
+2026-09-20,Zomato,Food delivery,414
+2026-09-21,Groceries,Groceries,477
+2026-09-22,FlixPlus subscription,Subscriptions,149
+2026-09-22,StreamMax subscription,Subscriptions,199
+2026-09-22,Zomato,Food delivery,410
+2026-09-27,Zomato,Food delivery,510
+2026-10-01,Rent share,Housing,6000
+2026-10-02,Swiggy,Food delivery,411
+2026-10-03,Mobile + internet,Bills,499
+2026-10-04,Train ticket home,Travel,850
+2026-10-05,Groceries,Groceries,842
+2026-10-07,Groceries,Groceries,829
+2026-10-22,FlixPlus subscription,Subscriptions,149
+2026-10-22,StreamMax subscription,Subscriptions,199
+2026-10-23,Groceries,Groceries,320
+2026-10-28,Swiggy,Food delivery,427
+2026-11-01,Rent share,Housing,6000
+2026-11-03,Mobile + internet,Bills,499
+2026-11-05,Swiggy,Food delivery,518
+2026-11-06,Zomato,Food delivery,417
+2026-11-09,Zomato,Food delivery,452
+2026-11-10,Swiggy,Food delivery,356
+2026-11-14,Swiggy,Food delivery,376
+2026-11-15,Groceries,Groceries,422
+2026-11-15,Swiggy,Food delivery,346
+2026-11-16,Zomato,Food delivery,327
+2026-11-17,Groceries,Groceries,793
+2026-11-17,Groceries,Groceries,837
+2026-11-22,FlixPlus subscription,Subscriptions,149
+2026-11-22,StreamMax subscription,Subscriptions,199
+2026-11-28,Swiggy,Food delivery,379
+2026-12-01,Rent share,Housing,6000
+2026-12-01,Swiggy,Food delivery,412
+2026-12-03,Mobile + internet,Bills,499
+2026-12-04,Groceries,Groceries,746
+2026-12-05,Swiggy,Food delivery,315
+2026-12-06,Groceries,Groceries,408
+2026-12-10,Zomato,Food delivery,464
+2026-12-12,Swiggy,Food delivery,360
+2026-12-18,Swiggy,Food delivery,193
+2026-12-18,Swiggy,Food delivery,236
+2026-12-20,Zomato,Food delivery,464
+2026-12-21,Zomato,Food delivery,388
+2026-12-22,FlixPlus subscription,Subscriptions,149
+2026-12-22,Groceries,Groceries,361
+2026-12-22,StreamMax subscription,Subscriptions,199
+2026-12-25,Swiggy,Food delivery,471
+2026-12-26,Zomato,Food delivery,228
+2026-12-28,Swiggy,Food delivery,298

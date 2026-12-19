@@ -135,3 +135,22 @@ def test_discovers_models_when_all_defaults_fail(monkeypatch):
     llm = _llm_with({"gemini-9.9-flash": "ok"}, monkeypatch)
     assert llm.json("s", "p") == {"ok": True}
     assert llm.model == "gemini-9.9-flash"
+
+
+TASKS = ("task_id,title,status,blocker_reason,actual_hours,created_date\n"
+         "T1,Build login,Completed,None,5,2026-01-03\n"
+         "T2,Fix bug,Delayed,Dependency Delay,9,2026-01-20\n"
+         "T3,Write docs,Completed,None,3,2026-02-02\n")
+
+
+def test_csv_profile_counts_exactly():
+    from yearreview.profile import csv_profile
+    prof = csv_profile(parse_files([("tasks.csv", TASKS)]))["tasks.csv"]
+    assert prof["categorical"]["status"] == {"Completed": 2, "Delayed": 1}
+    assert prof["numeric"]["actual_hours"] == {"2026-01": 7.0, "2026-02": 3.0}
+
+
+def test_csv_rows_sent_compactly_with_one_header():
+    text, n = analysis.format_records(parse_files([("tasks.csv", TASKS)]))
+    assert n == 3 and text.count("# table tasks.csv") == 1
+    assert "[C2] T2 | Fix bug | Delayed" in text

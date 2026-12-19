@@ -16,6 +16,8 @@ class Evidence:
     date: Optional[str] = None  # ISO date "YYYY-MM-DD" when known
     amount: Optional[float] = None  # numeric amount for CSV rows, when found
     hours: Optional[float] = None   # duration for calendar events, when known
+    fields: tuple = ()              # CSV rows: every value, in header order (compact prompt form)
+    header: tuple = ()              # CSV rows: the column names
 
     @property
     def month(self) -> Optional[str]:

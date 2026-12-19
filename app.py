@@ -18,6 +18,7 @@ from yearreview.models import Evidence
 from yearreview.parsing import parse_files
 from yearreview.privacy import find_leaks, private_evidence_ids, redact, shareable_insights
 from yearreview.stats import monthly_stats
+from yearreview.profile import csv_profile
 from yearreview import ui
 
 MAX_FILES = 6
@@ -75,7 +76,7 @@ def run_ai(label: str, fn, *args, **kwargs):
     if llm is None:
         st.error("No Gemini API key is set. Add GEMINI_API_KEY in the app's secrets, or paste a key in the sidebar.")
         return None
-    with st.spinner(label):
+    with st.spinner(f"{label}  (usually 20 to 40 seconds)"):
         try:
             return fn(llm, *args, **kwargs)
         except LLMError as exc:
@@ -102,7 +103,7 @@ def show_evidence(ids: list[str], key: str) -> None:
 
 
 
-STEPS = ["1  Your data", "2  Insights", "3  Ask & challenge", "4  Next year", "5  Your story"]
+STEPS = ["1  Data", "2  Insights", "3  Ask", "4  Plan", "5  Story"]
 
 
 def go(step: int) -> None:
@@ -156,24 +157,43 @@ def year_in_numbers() -> None:
         return
     df = pd.DataFrame(stats).T
 
-    def top(col, fmt):
-        return (ui.month_label(df[col].idxmax()), fmt(df[col].max())) if df[col].sum() else ("None", "")
-    busy, busy_v = top("event_hours", lambda v: f"{v:g} hours on the calendar")
-    spend, spend_v = top("amount_total", lambda v: f"{v:,.0f} spent")
-    notes, notes_v = top("notes", lambda v: f"{v:g} journal entries")
-    st.markdown(ui.stat_cards([
-        ("Records", str(len(st.session_state.evidence)), f"across {len(stats)} months"),
-        ("Busiest month", busy, busy_v), ("Biggest spend", spend, spend_v), ("Most written", notes, notes_v),
-    ]), unsafe_allow_html=True)
-    with st.expander("Charts and raw records (counted straight from your files, no AI)"):
-        c1, c2 = st.columns(2, gap="medium")
-        with c1:
-            st.markdown("**How intense each month was**")
-            st.altair_chart(ui.intensity_heatmap(stats), width="stretch")
-        with c2:
-            if df["amount_total"].sum():
-                st.markdown("**Spending through the year**")
-                st.altair_chart(ui.spend_chart(stats), width="stretch")
+    def top(col):
+        return ui.month_label(df[col].idxmax()), df[col].max()
+    tiles = [("Records", str(len(st.session_state.evidence)), f"across {len(stats)} months")]
+    m, v = top("records")
+    tiles.append(("Most active month", m, f"{v:g} records"))
+    if df["event_hours"].sum():
+        m, v = top("event_hours")
+        tiles.append(("Most hours", m, f"{v:,.1f} hours"))
+    if df["amount_total"].sum():
+        m, v = top("amount_total")
+        tiles.append(("Biggest spend", m, f"{v:,.0f} spent"))
+    if df["notes"].sum() and len(tiles) < 4:
+        m, v = top("notes")
+        tiles.append(("Most written", m, f"{v:g} journal entries"))
+    if len(tiles) < 4:
+        quiet = df["records"].idxmin()
+        tiles.append(("Quietest month", ui.month_label(quiet), f"{df['records'].min():g} records"))
+    st.markdown(ui.stat_cards(tiles[:4]), unsafe_allow_html=True)
+    with st.expander("Charts, exact facts and raw records (computed from your files, no AI)"):
+        st.markdown("**How intense each month was** (brighter = more)")
+        st.altair_chart(ui.intensity_heatmap(stats), width="stretch")
+        if df["amount_total"].sum():
+            st.markdown("**Spending through the year**")
+            st.altair_chart(ui.spend_chart(stats), width="stretch")
+        for source, prof in csv_profile(st.session_state.evidence).items():
+            if not (prof["categorical"] or prof["numeric"]):
+                continue
+            st.markdown(f"**Exact facts from `{source}`**")
+            p1, p2 = st.columns(2, gap="medium")
+            with p1:
+                if prof["categorical"]:
+                    col = st.selectbox("Count by", list(prof["categorical"]), key=f"cat_{source}")
+                    st.altair_chart(ui.category_bars(dict(prof["categorical"][col]), col), width="stretch")
+            with p2:
+                if prof["numeric"]:
+                    col = st.selectbox("Average per month", list(prof["numeric"]), key=f"num_{source}")
+                    st.altair_chart(ui.numeric_line(prof["numeric"][col], col), width="stretch")
         st.dataframe(pd.DataFrame([{"id": e.id, "date": e.date, "source": e.source, "text": e.text}
                                    for e in st.session_state.evidence]), width="stretch", hide_index=True)
 
@@ -189,7 +209,7 @@ st.markdown(ui.topbar(ai_on), unsafe_allow_html=True)
 if st.session_state.step == STEPS[0] and not st.session_state.evidence:
     st.markdown(ui.hero(), unsafe_allow_html=True)
 with st.container(key="stepper"):
-    st.segmented_control("Steps", STEPS, key="step", label_visibility="collapsed")
+    st.segmented_control("Steps", STEPS, key="step", label_visibility="collapsed", width="stretch", required=True)
 step = st.session_state.step or STEPS[0]
 
 # ---------- 1. data ----------

@@ -11,6 +11,9 @@ from typing import Callable, Optional
 
 DEFAULT_MODELS = ("gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash")
 
+REQUEST_TIMEOUT_MS = 60_000
+MAX_ATTEMPTS_PER_MODEL = 2
+
 GenerateFn = Callable[[str, str, float], str]  # (system, prompt, temperature) -> raw text
 
 
@@ -51,7 +54,9 @@ class LLM:
         if not api_key:
             raise LLMError("No Gemini API key configured.")
         from google import genai  # imported lazily so tests run without the SDK
-        self._client = genai.Client(api_key=api_key)
+        from google.genai import types
+        # fail fast on a hung request (ms) so we can move on to another model
+        self._client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
         self._models = ([model] if model else []) + [m for m in DEFAULT_MODELS if m != model]
         self._discovered = False
         self.model = self._models[0]
@@ -88,7 +93,7 @@ class LLM:
         while i < len(self._models):
             model = self._models[i]
             i += 1
-            for attempt in range(3):
+            for attempt in range(MAX_ATTEMPTS_PER_MODEL):
                 try:
                     response = self._client.models.generate_content(model=model, contents=prompt, config=config)
                     self.model = model
@@ -102,6 +107,8 @@ class LLM:
                     msg = str(exc)
                     if "404" in msg or "NOT_FOUND" in msg or "not found" in msg.lower():
                         break  # try the next model name
+                    if "timed out" in msg.lower() or "timeout" in msg.lower():
+                        break  # too slow: try the next model instead of waiting again
                     if any(code in msg for code in ("429", "503", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
                         time.sleep(1.5 * (attempt + 1))
                         continue

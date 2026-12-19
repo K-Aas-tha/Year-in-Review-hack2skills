@@ -8,13 +8,14 @@ from .models import Evidence
 
 
 def monthly_stats(evidence: list[Evidence]) -> dict[str, dict[str, float]]:
-    """Per month (YYYY-MM): number of notes, events, CSV rows, meeting hours and money total."""
+    """Per month (YYYY-MM): records, notes, events, CSV rows, hours (calendar + logged) and money total."""
     stats: dict[str, dict[str, float]] = defaultdict(
-        lambda: {"notes": 0, "events": 0, "event_hours": 0.0, "csv_rows": 0, "amount_total": 0.0})
+        lambda: {"records": 0, "notes": 0, "events": 0, "event_hours": 0.0, "csv_rows": 0, "amount_total": 0.0})
     for item in evidence:
         if not item.month:
             continue
         row = stats[item.month]
+        row["records"] += 1
         if item.kind == "note":
             row["notes"] += 1
         elif item.kind == "calendar":
@@ -23,6 +24,7 @@ def monthly_stats(evidence: list[Evidence]) -> dict[str, dict[str, float]]:
         elif item.kind == "csv":
             row["csv_rows"] += 1
             row["amount_total"] += item.amount or 0.0
+            row["event_hours"] += item.hours or 0.0  # e.g. hours logged on a task
     return {m: {k: round(v, 2) for k, v in stats[m].items()} for m in sorted(stats)}
 
 

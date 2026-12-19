@@ -13,7 +13,8 @@ from typing import Iterable, Optional
 
 from .models import Evidence
 
-MAX_TEXT_LEN = 400  # characters kept per evidence item
+MAX_TEXT_LEN = 400  # characters kept per note line or event
+MAX_ROW_LEN = 900   # CSV rows keep more, so no column (e.g. a blocker reason) is cut off
 
 _MONTHS = {m.lower(): i for i, m in enumerate(
     ["January", "February", "March", "April", "May", "June", "July",
@@ -54,9 +55,9 @@ def find_date(text: str, default_year: Optional[int] = None) -> Optional[str]:
     return None
 
 
-def _clip(text: str) -> str:
+def _clip(text: str, limit: int = MAX_TEXT_LEN) -> str:
     text = " ".join(text.split())
-    return text if len(text) <= MAX_TEXT_LEN else text[: MAX_TEXT_LEN - 1] + "…"
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 class _Counter:
@@ -108,6 +109,7 @@ def parse_csv(name: str, content: str, ids: _Counter) -> list[Evidence]:
     headers = [h for h in (reader.fieldnames or []) if h]
     date_cols = [h for h in headers if any(k in h.lower() for k in _DATE_COL_HINTS)]
     amount_cols = [h for h in headers if any(k in h.lower() for k in _AMOUNT_COL_HINTS)]
+    hour_cols = sorted([h for h in headers if "hour" in h.lower()], key=lambda h: "actual" not in h.lower())
     items: list[Evidence] = []
     for row in reader:
         values = {k: (v or "").strip() for k, v in row.items() if k}
@@ -123,9 +125,16 @@ def parse_csv(name: str, content: str, ids: _Counter) -> list[Evidence]:
             amount = _to_float(values.get(col, ""))
             if amount is not None:
                 break
+        hours = None
+        for col in hour_cols:
+            hours = _to_float(values.get(col, ""))
+            if hours is not None:
+                break
         text = "; ".join(f"{k}: {v}" for k, v in values.items() if v)
         items.append(Evidence(id=ids.next("C"), source=name, kind="csv",
-                              text=_clip(text), date=date, amount=amount))
+                              text=_clip(text, MAX_ROW_LEN), date=date, amount=amount, hours=hours,
+                              fields=tuple(_clip(values.get(h, ""), 120) for h in headers),
+                              header=tuple(headers)))
     return items
 
 

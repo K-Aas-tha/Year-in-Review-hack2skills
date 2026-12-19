@@ -23,11 +23,12 @@ CONF_STYLE = {"strong": ("Strong evidence", 3, "#2ecc71"),
               "thin": ("Thin evidence", 1, "#ff6b6b")}
 
 LOADING_LINES = [
-    "Reading your year... 👀",
-    "Connecting the dots between March and September...",
+    "Reading your whole year. Data dump, info dump, all of it 👀",
     "Asking the cat for a second opinion 🐱",
+    "Counting your 2 a.m. Maggi breaks...",
     "Looking for the months that drained you...",
-    "Counting late nights so you don't have to...",
+    "Checking every claim against your records. Har feature kaam karega.",
+    "Connecting the dots across the months...",
 ]
 
 CSS = """
@@ -214,6 +215,9 @@ p,.stMarkdown p{color:#c9c8da}
 .topbar .chip.off{background:rgba(255,181,71,.12);color:#ffb547;border-color:rgba(255,181,71,.35)}
 .hero{padding:40px 40px 34px!important;margin-top:8px}
 .st-key-stepper{margin:6px 0 10px}
+.st-key-stepper [role=radiogroup]{width:100%;display:flex;gap:6px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:6px}
+.st-key-stepper [role=radio]{flex:1 1 0;justify-content:center;border-radius:13px!important;padding:10px 8px!important;border:none!important}
+[data-testid=stHeaderActionElements],.stMarkdown a[href^="#"]{display:none!important}
 .st-key-stepper [data-testid=stButtonGroup]{width:100%}
 .st-key-stepper [data-testid=stButtonGroup] > div{width:100%;display:flex;gap:6px;flex-wrap:wrap;background:rgba(255,255,255,.035);
   border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:6px}
@@ -238,6 +242,8 @@ p,.stMarkdown p{color:#c9c8da}
 .ks h5{margin:0 0 8px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase}
 .ks li{color:#d6d5e6;font-size:.92rem;margin:4px 0}
 .st-key-storybox{padding:30px 34px!important}
+[data-testid=stChatMessage] h1,[data-testid=stChatMessage] h2,[data-testid=stChatMessage] h3{font-size:1.05rem!important;margin:.6rem 0 .3rem!important}
+.sugg-title + .sugg div{cursor:default}
 </style>
 """
 
@@ -371,17 +377,19 @@ def _base(chart: alt.Chart) -> alt.Chart:
 def intensity_heatmap(stats: dict) -> alt.Chart:
     rows = []
     for month, s in stats.items():
-        for metric, label in (("notes", "Journal entries"), ("events", "Calendar events"),
-                              ("event_hours", "Hours booked"), ("amount_total", "Money spent")):
+        for metric, label in (("records", "All records"), ("notes", "Journal entries"), ("events", "Calendar events"),
+                              ("event_hours", "Hours"), ("amount_total", "Money spent")):
             rows.append({"month": month_label(month), "metric": label, "value": s[metric]})
     df = pd.DataFrame(rows)
+    df = df[df.groupby("metric")["value"].transform("sum") > 0]  # drop rows with no data at all
     df["level"] = df.groupby("metric")["value"].transform(lambda v: v / v.max() if v.max() else 0)
     chart = alt.Chart(df).mark_rect(cornerRadius=6).encode(
-        x=alt.X("month:O", title=None, sort=[month_label(m) for m in stats]),
-        y=alt.Y("metric:N", title=None, sort=["Hours booked", "Calendar events", "Journal entries", "Money spent"]),
+        x=alt.X("month:O", title=None, sort=[month_label(m) for m in stats],
+                axis=alt.Axis(labelAngle=0, labelExpr="split(datum.label, ' ')[0]")),
+        y=alt.Y("metric:N", title=None, sort=["All records", "Hours", "Calendar events", "Journal entries", "Money spent"]),
         color=alt.Color("level:Q", scale=alt.Scale(range=["#16162a", "#5b45c9", "#b9a6ff"]), legend=None),
         tooltip=["month", "metric", alt.Tooltip("value:Q", format=",.1f")],
-    ).properties(height=190)
+    ).properties(height=40 * df["metric"].nunique() + 70, width="container")
     return _base(chart)
 
 
@@ -393,7 +401,7 @@ def spend_chart(stats: dict) -> alt.Chart:
                            stops=[alt.GradientStop(color="rgba(0,194,168,0.02)", offset=0),
                                   alt.GradientStop(color="rgba(0,194,168,0.5)", offset=1)]),
     ).encode(x=alt.X("month:O", title=None, sort=list(df["month"])), y=alt.Y("amount:Q", title="Total from CSV"),
-             tooltip=["month", alt.Tooltip("amount:Q", format=",.0f")]).properties(height=200)
+             tooltip=["month", alt.Tooltip("amount:Q", format=",.0f")]).properties(height=200, width="container")
     return _base(area)
 
 
@@ -437,14 +445,15 @@ def topbar(ai_on: bool) -> str:
 
 def sample_card() -> str:
     return """<div class="sample"><div class="tag">No data handy?</div><h4>Try a sample year</h4>
-<p>A made-up student's 2026: a journal, a spending CSV and a calendar export. Exams, an internship, hackathons, a few late nights.</p>
-<ul><li>journal_2026.md<span>34 entries</span></li><li>expenses_2026.csv<span>152 rows</span></li>
-<li>calendar_2026.ics<span>84 events</span></li></ul></div>"""
+<p>Meet a made-up student's 2026: exams, an internship, three hackathons, too much Maggi, and one very
+opinionated campus cat.</p>
+<ul><li>journal_2026.md<span>journal</span></li><li>expenses_2026.csv<span>spending</span></li>
+<li>calendar_2026.ics<span>calendar</span></li></ul></div>"""
 
 
 def suggestions() -> str:
-    qs = ["Which months drained me most, and why?", "What changed after the summer?",
-          "Where did my money quietly go?", "What should I stop doing next year?"]
+    qs = ["Which months drained me (or my team) most, and why?", "What changed after the summer?",
+          "What keeps getting blocked or delayed?", "What should I stop doing next year?"]
     return '<div class="sugg-title">Try asking</div><div class="sugg">' + "".join(f"<div>{esc(q)}</div>" for q in qs) + "</div>"
 
 
@@ -460,3 +469,21 @@ def keep_stop(keep: list, stop: list) -> str:
 def next_card(title: str, text: str) -> str:
     return (f'<div class="nextcard"><div class="paw">🐾</div><div><b>{esc(title)}</b>'
             f'<span>{esc(text)}</span></div></div>')
+
+
+def category_bars(counts: dict, title: str) -> alt.Chart:
+    df = pd.DataFrame([{"value": k, "count": v} for k, v in counts.items()]).sort_values("count", ascending=False)
+    chart = alt.Chart(df).mark_bar(cornerRadiusEnd=6, color="#8b6cff").encode(
+        x=alt.X("count:Q", title=None), y=alt.Y("value:N", title=None, sort="-x", axis=alt.Axis(labelLimit=200)),
+        tooltip=["value", "count"]).properties(height=max(90, 26 * len(df)), title=title, width="container")
+    return _base(chart).configure_title(color="#cfd3ea", fontSize=13, anchor="start")
+
+
+def numeric_line(series: dict, title: str) -> alt.Chart:
+    df = pd.DataFrame([{"month": month_label(m), "value": v} for m, v in series.items()])
+    chart = alt.Chart(df).mark_line(point=alt.OverlayMarkDef(size=60, color="#2fd4b5"), color="#2fd4b5",
+                                    strokeWidth=3, interpolate="monotone").encode(
+        x=alt.X("month:O", title=None, sort=list(df["month"]),
+                axis=alt.Axis(labelAngle=0, labelExpr="split(datum.label, ' ')[0]")),
+        y=alt.Y("value:Q", title=None), tooltip=["month", "value"]).properties(height=220, title=title, width="container")
+    return _base(chart).configure_title(color="#cfd3ea", fontSize=13, anchor="start")

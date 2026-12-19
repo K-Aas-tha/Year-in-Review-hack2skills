@@ -9,7 +9,7 @@ import re
 import time
 from typing import Callable, Optional
 
-DEFAULT_MODELS = ("gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash")
+DEFAULT_MODELS = ("gemini-3.8-flash", "gemini-flash-latest", "gemini-2.5-flash")
 
 GenerateFn = Callable[[str, str, float], str]  # (system, prompt, temperature) -> raw text
 
@@ -52,9 +52,29 @@ class LLM:
             raise LLMError("No Gemini API key configured.")
         from google import genai  # imported lazily so tests run without the SDK
         self._client = genai.Client(api_key=api_key)
-        self._models = [model] if model else list(DEFAULT_MODELS)
+        self._models = ([model] if model else []) + [m for m in DEFAULT_MODELS if m != model]
+        self._discovered = False
         self.model = self._models[0]
         self._generate = self._gemini_generate
+
+    def _discover_models(self) -> list[str]:
+        """Ask the API which models exist and return the newest 'flash' text models first."""
+        found: list[str] = []
+        try:
+            for m in self._client.models.list():
+                name = (getattr(m, "name", "") or "").removeprefix("models/")
+                actions = getattr(m, "supported_actions", None) or []
+                if "flash" not in name or any(x in name for x in ("image", "tts", "audio", "live", "embed", "lite")):
+                    continue
+                if actions and "generateContent" not in actions:
+                    continue
+                found.append(name)
+        except Exception:
+            return []
+        def version(n: str) -> tuple:
+            nums = re.findall(r"\d+(?:\.\d+)?", n)
+            return (float(nums[0]) if nums else 0.0, "preview" not in n and "exp" not in n)
+        return sorted(set(found) - set(self._models), key=version, reverse=True)
 
     def _gemini_generate(self, system: str, prompt: str, temperature: float) -> str:
         from google.genai import types
@@ -64,11 +84,18 @@ class LLM:
             response_mime_type="application/json",
         )
         last_error: Optional[Exception] = None
-        for model in list(self._models):
+        i = 0
+        while i < len(self._models):
+            model = self._models[i]
+            i += 1
             for attempt in range(3):
                 try:
                     response = self._client.models.generate_content(model=model, contents=prompt, config=config)
                     self.model = model
+                    if self._models[0] != model:  # remember the working model
+                        self._models.remove(model)
+                        self._models.insert(0, model)
+                        i = 0
                     return response.text or ""
                 except Exception as exc:  # SDK raises several error types
                     last_error = exc
@@ -76,9 +103,13 @@ class LLM:
                     if "404" in msg or "NOT_FOUND" in msg or "not found" in msg.lower():
                         break  # try the next model name
                     if any(code in msg for code in ("429", "503", "500", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
-                        time.sleep(2 * (attempt + 1))
+                        time.sleep(1.5 * (attempt + 1))
                         continue
                     raise LLMError(f"Gemini call failed: {msg[:300]}") from exc
+            # this model is missing or overloaded: move on, and when the list runs out, ask the API for more
+            if i >= len(self._models) and not self._discovered:
+                self._discovered = True
+                self._models.extend(self._discover_models())
         raise LLMError(f"Gemini call failed: {str(last_error)[:300]}")
 
     def json(self, system: str, prompt: str, temperature: float = 0.3) -> dict:

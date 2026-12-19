@@ -93,3 +93,45 @@ def test_privacy_filters_and_redacts():
 
 def test_parse_json_handles_fences():
     assert parse_json('```json\n{"a": 1}\n```') == {"a": 1}
+
+
+class _FakeModel:
+    def __init__(self, name):
+        self.name, self.supported_actions = f"models/{name}", ["generateContent"]
+
+
+class _FakeModels:
+    def __init__(self, behaviour):
+        self.behaviour, self.calls = behaviour, []
+
+    def generate_content(self, model, contents, config):
+        self.calls.append(model)
+        outcome = self.behaviour.get(model, "404 NOT_FOUND")
+        if outcome != "ok":
+            raise RuntimeError(outcome)
+        return type("R", (), {"text": '{"ok": true}'})()
+
+    def list(self):
+        return [_FakeModel("gemini-9.9-flash"), _FakeModel("gemini-9.9-flash-image")]
+
+
+def _llm_with(behaviour, monkeypatch):
+    import yearreview.llm as llm_mod
+    monkeypatch.setattr(llm_mod.time, "sleep", lambda s: None)
+    obj = LLM.__new__(LLM)
+    obj._client = type("C", (), {"models": _FakeModels(behaviour)})()
+    obj._models, obj._discovered, obj.model = list(llm_mod.DEFAULT_MODELS), False, ""
+    obj._generate = obj._gemini_generate
+    return obj
+
+
+def test_falls_back_when_model_missing_or_overloaded(monkeypatch):
+    llm = _llm_with({"gemini-3.8-flash": "503 UNAVAILABLE", "gemini-2.5-flash": "ok"}, monkeypatch)
+    assert llm.json("s", "p") == {"ok": True}
+    assert llm.model == "gemini-2.5-flash"
+
+
+def test_discovers_models_when_all_defaults_fail(monkeypatch):
+    llm = _llm_with({"gemini-9.9-flash": "ok"}, monkeypatch)
+    assert llm.json("s", "p") == {"ok": True}
+    assert llm.model == "gemini-9.9-flash"
